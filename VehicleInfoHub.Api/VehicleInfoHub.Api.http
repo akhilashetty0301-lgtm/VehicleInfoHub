@@ -1,0 +1,6 @@
+@VehicleInfoHub.Api_HostAddress = http://localhost:5285
+
+GET {{VehicleInfoHub.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

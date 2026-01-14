@@ -1,0 +1,402 @@
+@page "/vehicles"
+@using VehicleInfoHub.Web.Models
+@using VehicleInfoHub.Web.Services
+@inject VehicleAssignmentService VehicleService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<PageTitle>Vehicle Assignments - Vehicle Info Hub</PageTitle>
+
+<div class="container-fluid fade-in">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1 class="h2 mb-0">Vehicle Assignments</h1>
+                    <p class="text-muted">Broward County Public Schools Transportation Division</p>
+                </div>
+                <button class="btn btn-primary" @onclick="ShowCreateModal">
+                    <i class="fas fa-plus me-2"></i>Add New Vehicle
+                </button>
+            </div>
+
+            <!-- Search and Filter Section -->
+            <div class="card mb-4 search-section">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Vehicle Number</label>
+                            <input type="text" class="form-control" @bind="searchVehicleNumber" @onkeypress="OnSearchKeyPress" placeholder="Search by vehicle number..." />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Terminal</label>
+                            <input type="text" class="form-control" @bind="searchTerminal" @onkeypress="OnSearchKeyPress" placeholder="Search by terminal..." />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Assigned By Name</label>
+                            <input type="text" class="form-control" @bind="searchAssignedBy" @onkeypress="OnSearchKeyPress" placeholder="Search by assigned by name..." />
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <button class="btn btn-outline-primary me-2" @onclick="SearchVehicles">
+                                <i class="fas fa-search me-2"></i>Search
+                            </button>
+                            <button class="btn btn-outline-secondary" @onclick="ClearSearch">
+                                <i class="fas fa-times me-2"></i>Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            @if (isLoading)
+            {
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading vehicle assignments...</p>
+                </div>
+            }
+            else
+            {
+                <!-- Vehicle Assignments Table -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            Vehicle Assignments (@vehicles.Count)
+                        </h5>
+                    </div>
+                    <div class="card-body p-0">
+                        @if (vehicles.Any())
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Vehicle Number</th>
+                                            <th>Terminal</th>
+                                            <th>Location Number</th>
+                                            <th>FOB Number</th>
+                                            <th>Data Key</th>
+                                            <th>Seal Number</th>
+                                            <th>Assigned By Name</th>
+                                            <th>Assigned By PNumber</th>
+                                            <th>Date Assigned</th>
+                                            <th>Date Updated</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var vehicle in vehicles)
+                                        {
+                                            <tr>
+                                                <td><strong>@vehicle.VehicleNumber</strong></td>
+                                                <td>@vehicle.Terminal</td>
+                                                <td>@vehicle.LocationNumber</td>
+                                                <td>@vehicle.FobNumber</td>
+                                                <td>@vehicle.DataKey</td>
+                                                <td>@vehicle.SealNumber</td>
+                                                <td>@vehicle.AssignedByName</td>
+                                                <td>@vehicle.AssignedByPNumber</td>
+                                                <td>@vehicle.DateAssigned.ToString("MM/dd/yyyy")</td>
+                                                <td>@vehicle.DateUpdated.ToString("MM/dd/yyyy")</td>
+                                                <td>
+                                                    <div class="btn-group btn-group-sm">
+                                                        <button class="btn btn-outline-primary" @onclick="() => ShowEditModal(vehicle)">
+                                                            <i class="fas fa-edit"></i>
+                                                        </button>
+                                                        <button class="btn btn-outline-danger" @onclick="() => ShowDeleteConfirmation(vehicle)">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-center py-5">
+                                <i class="fas fa-truck fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No vehicle assignments found</h5>
+                                <p class="text-muted">Click "Add New Vehicle" to create your first assignment.</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Create/Edit Modal -->
+@if (showModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(isEditMode ? "Edit Vehicle Assignment" : "Add New Vehicle Assignment")</h5>
+                    <button type="button" class="btn-close" @onclick="HideModal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="currentVehicle" OnValidSubmit="SaveVehicle">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="alert alert-danger" />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Vehicle Number *</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.VehicleNumber" />
+                                <ValidationMessage For="@(() => currentVehicle.VehicleNumber)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Terminal</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.Terminal" />
+                                <ValidationMessage For="@(() => currentVehicle.Terminal)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Location Number</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.LocationNumber" />
+                                <ValidationMessage For="@(() => currentVehicle.LocationNumber)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">FOB Number</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.FobNumber" />
+                                <ValidationMessage For="@(() => currentVehicle.FobNumber)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Data Key</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.DataKey" />
+                                <ValidationMessage For="@(() => currentVehicle.DataKey)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Seal Number</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.SealNmber" />
+                                <ValidationMessage For="@(() => currentVehicle.SealNmber)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Assigned By Name</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.AssignedByName" />
+                                <ValidationMessage For="@(() => currentVehicle.AssignedByName)" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Assigned By PNumber</label>
+                                <InputText class="form-control" @bind-Value="currentVehicle.AssignedByPNumber" />
+                                <ValidationMessage For="@(() => currentVehicle.AssignedByPNumber)" />
+                            </div>
+                        </div>
+
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="HideModal">Cancel</button>
+                            <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                @if (isSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                }
+                                @(isEditMode ? "Update Vehicle" : "Add Vehicle")
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (showDeleteModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirm Delete</h5>
+                    <button type="button" class="btn-close" @onclick="HideDeleteModal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete the vehicle assignment for <strong>@vehicleToDelete?.VehicleNumber</strong>?</p>
+                    <p class="text-muted">This action cannot be undone.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="HideDeleteModal">Cancel</button>
+                    <button type="button" class="btn btn-danger" @onclick="DeleteVehicle" disabled="@isDeleting">
+                        @if (isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Delete Vehicle
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<VehicleAssignmentDto> vehicles = new();
+    private bool isLoading = true;
+    private bool showModal = false;
+    private bool showDeleteModal = false;
+    private bool isEditMode = false;
+    private bool isSaving = false;
+    private bool isDeleting = false;
+
+    private CreateVehicleAssignmentDto currentVehicle = new();
+    private VehicleAssignmentDto? vehicleToDelete;
+    private int editingVehicleId = 0;
+
+    // Search fields
+    private string searchVehicleNumber = "";
+    private string searchTerminal = "";
+    private string searchAssignedBy = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadVehicles();
+    }
+
+    private async Task LoadVehicles()
+    {
+        isLoading = true;
+        vehicles = await VehicleService.GetAllVehicleAssignmentsAsync();
+        isLoading = false;
+    }
+
+    private async Task SearchVehicles()
+    {
+        isLoading = true;
+        vehicles = await VehicleService.SearchVehicleAssignmentsAsync(
+            string.IsNullOrWhiteSpace(searchVehicleNumber) ? null : searchVehicleNumber,
+            string.IsNullOrWhiteSpace(searchTerminal) ? null : searchTerminal,
+            string.IsNullOrWhiteSpace(searchAssignedBy) ? null : searchAssignedBy
+        );
+        isLoading = false;
+    }
+
+    private async Task ClearSearch()
+    {
+        searchVehicleNumber = "";
+        searchTerminal = "";
+        searchAssignedBy = "";
+        await LoadVehicles();
+    }
+
+    private async Task OnSearchKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SearchVehicles();
+        }
+    }
+
+    private void ShowCreateModal()
+    {
+        currentVehicle = new CreateVehicleAssignmentDto();
+        isEditMode = false;
+        showModal = true;
+    }
+
+    private void ShowEditModal(VehicleAssignmentDto vehicle)
+    {
+        currentVehicle = new CreateVehicleAssignmentDto
+        {
+            VehicleNumber = vehicle.VehicleNumber,
+            Terminal = vehicle.Terminal,
+            LocationNumber = vehicle.LocationNumber,
+            FobNumber = vehicle.FobNumber,
+            DataKey = vehicle.DataKey,
+            SealNmber = vehicle.SealNumber,
+            AssignedByName = vehicle.AssignedByName,
+            AssignedByPNumber = vehicle.AssignedByPNumber
+        };
+        editingVehicleId = vehicle.Id;
+        isEditMode = true;
+        showModal = true;
+    }
+
+    private void HideModal()
+    {
+        showModal = false;
+        currentVehicle = new CreateVehicleAssignmentDto();
+        editingVehicleId = 0;
+    }
+
+    private async Task SaveVehicle()
+    {
+        isSaving = true;
+        bool success = false;
+
+        if (isEditMode)
+        {
+            var updateDto = new UpdateVehicleAssignmentDto
+            {
+                VehicleNumber = currentVehicle.VehicleNumber,
+                Terminal = currentVehicle.Terminal,
+                LocationNumber = currentVehicle.LocationNumber,
+                FobNumber = currentVehicle.FobNumber,
+                DataKey = currentVehicle.DataKey,
+                SealNumber = currentVehicle.SealNmber,
+                AssignedByName = currentVehicle.AssignedByName,
+                AssignedByPNumber = currentVehicle.AssignedByPNumber
+            };
+            success = await VehicleService.UpdateVehicleAssignmentAsync(editingVehicleId, updateDto);
+        }
+        else
+        {
+            var result = await VehicleService.CreateVehicleAssignmentAsync(currentVehicle);
+            success = result != null;
+        }
+
+        if (success)
+        {
+            HideModal();
+            await LoadVehicles();
+            await JSRuntime.InvokeVoidAsync("alert", isEditMode ? "Vehicle updated successfully!" : "Vehicle added successfully!");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "An error occurred. Please try again.");
+        }
+
+        isSaving = false;
+    }
+
+    private void ShowDeleteConfirmation(VehicleAssignmentDto vehicle)
+    {
+        vehicleToDelete = vehicle;
+        showDeleteModal = true;
+    }
+
+    private void HideDeleteModal()
+    {
+        showDeleteModal = false;
+        vehicleToDelete = null;
+    }
+
+    private async Task DeleteVehicle()
+    {
+        if (vehicleToDelete == null) return;
+
+        isDeleting = true;
+        var success = await VehicleService.DeleteVehicleAssignmentAsync(vehicleToDelete.Id);
+
+        if (success)
+        {
+            HideDeleteModal();
+            await LoadVehicles();
+            await JSRuntime.InvokeVoidAsync("alert", "Vehicle deleted successfully!");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "An error occurred while deleting the vehicle. Please try again.");
+        }
+
+        isDeleting = false;
+    }
+}

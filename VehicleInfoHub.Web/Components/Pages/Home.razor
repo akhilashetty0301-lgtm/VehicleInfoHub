@@ -1,0 +1,224 @@
+@page "/"
+@using VehicleInfoHub.Web.Services
+@inject VehicleAssignmentService VehicleService
+@rendermode InteractiveServer
+
+<PageTitle>Dashboard - Vehicle Info Hub</PageTitle>
+
+<div class="container-fluid fade-in">
+    <div class="row">
+        <div class="col-12">
+            <div class="mb-4">
+                <h1 class="h2 mb-0">Dashboard</h1>
+                <p class="text-muted">Broward County Public Schools Transportation Division</p>
+            </div>
+
+            <!-- Statistics Cards -->
+            <div class="row g-4 mb-4">
+                <div class="col-xl-3 col-md-6">
+                    <div class="card border-0 shadow-sm stats-card">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0">
+                                    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+                                        <i class="fas fa-truck text-primary fa-2x"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h6 class="text-muted mb-1">Total Vehicles</h6>
+                                    <h3 class="mb-0">@totalVehicles</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0">
+                                    <div class="bg-success bg-opacity-10 rounded-3 p-3">
+                                        <i class="fas fa-map-marker-alt text-success fa-2x"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h6 class="text-muted mb-1">Active Terminals</h6>
+                                    <h3 class="mb-0">@activeTerminals</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0">
+                                    <div class="bg-info bg-opacity-10 rounded-3 p-3">
+                                        <i class="fas fa-users text-info fa-2x"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h6 class="text-muted mb-1">Assigned Staff</h6>
+                                    <h3 class="mb-0">@assignedStaff</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0">
+                                    <div class="bg-warning bg-opacity-10 rounded-3 p-3">
+                                        <i class="fas fa-calendar text-warning fa-2x"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h6 class="text-muted mb-1">Today's Assignments</h6>
+                                    <h3 class="mb-0">@todayAssignments</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-transparent">
+                            <h5 class="card-title mb-0">Quick Actions</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+
+                            <NavLink href="vehicles" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>
+                                Add New Vehicle Assignment
+                            </NavLink>
+                            <NavLink href="vehicles" class="btn btn-outline-primary">
+                                <i class="fas fa-list me-2"></i>
+                                View All Assignments
+                            </NavLink>
+
+                                @* <a href="/vehicles" class="btn btn-primary">
+                                    <i class="fas fa-plus me-2"></i>Add New Vehicle Assignment
+                                </a> *@
+                                @* <a href="/vehicles" class="btn btn-outline-primary">
+                                    <i class="fas fa-list me-2"></i>View All Assignments
+                                </a> *@
+                                <button class="btn btn-outline-secondary" @onclick="RefreshData">
+                                    <i class="fas fa-sync-alt me-2"></i>Refresh Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-transparent">
+                            <h5 class="card-title mb-0">Recent Activity</h5>
+                        </div>
+                        <div class="card-body">
+                            @if (recentVehicles.Any())
+                            {
+                                <div class="list-group list-group-flush">
+                                    @foreach (var vehicle in recentVehicles.Take(5))
+                                    {
+                                        <div class="list-group-item border-0 px-0">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div>
+                                                    <h6 class="mb-1">@vehicle.VehicleNumber</h6>
+                                                    <p class="mb-1 text-muted small">@vehicle.Terminal - @vehicle.AssignedByName</p>
+                                                </div>
+                                                <small class="text-muted">@vehicle.DateAssigned.ToString("MM/dd")</small>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="text-muted text-center py-3">No recent activity</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Welcome Message -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm bg-primary text-white">
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h4 class="mb-2">Welcome to Vehicle Info Hub</h4>
+                                    <p class="mb-0 opacity-75">
+                                        Manage vehicle assignments efficiently for Broward County Public Schools Transportation Division. 
+                                        Track vehicles, terminals, and staff assignments all in one place.
+                                    </p>
+                                </div>
+                                <div class="col-md-4 text-center">
+                                    <i class="fas fa-bus fa-4x opacity-50"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@* </div> *@
+
+@code {
+    private int totalVehicles = 0;
+    private int activeTerminals = 0;
+    private int assignedStaff = 0;
+    private int todayAssignments = 0;
+    private List<VehicleInfoHub.Web.Models.VehicleAssignmentDto> recentVehicles = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        try
+        {
+            var vehicles = await VehicleService.GetAllVehicleAssignmentsAsync();
+            
+            totalVehicles = vehicles.Count;
+            activeTerminals = vehicles.Where(v => !string.IsNullOrEmpty(v.Terminal))
+                                   .Select(v => v.Terminal)
+                                   .Distinct()
+                                   .Count();
+            assignedStaff = vehicles.Where(v => !string.IsNullOrEmpty(v.AssignedByName))
+                                  .Select(v => v.AssignedByName)
+                                  .Distinct()
+                                  .Count();
+            todayAssignments = vehicles.Where(v => v.DateAssigned.Date == DateTime.Today).Count();
+            
+            recentVehicles = vehicles.OrderByDescending(v => v.DateAssigned).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dashboard data: {ex.Message}");
+        }
+    }
+
+    private async Task RefreshData()
+    {
+        await LoadDashboardData();
+        StateHasChanged();
+    }
+}
